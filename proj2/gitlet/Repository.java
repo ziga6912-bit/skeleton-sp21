@@ -82,11 +82,12 @@ public class Repository {
         /*get staging area*/
         StagingArea s = Utils.readObject(STAGING, StagingArea.class);
 
-        /* get head commit*/
+        /* get head commit and blobs */
         Commit headCommit = getHeadCommit();
+        TreeMap<String, String> headBlobs = headCommit.getBlobs();
 
         /* modify stagingAdditionArea */
-        if (sourceId.equals(headCommit.getBlobs().get(fileName))) {
+        if (headBlobs != null &&  sourceId.equals(headBlobs.get(fileName))) {
             s.unstageAddition(fileName);
         } else {
             s.stageForAddition(fileName, sourceId);
@@ -109,12 +110,16 @@ public class Repository {
             System.exit(0);
         }
 
-        /* get head commit and its id*/
+        /* get head commit and its id and blobs */
         Commit headCommit = getHeadCommit();
         String headId = headCommit.getId();
+        TreeMap<String, String> headBlobs = headCommit.getBlobs();
 
         /* new commit's blobs which inherits from its parent a.k.a. head commit */
-        TreeMap<String, String> newBlobs = new TreeMap<>(headCommit.getBlobs());
+        TreeMap<String, String> newBlobs = new TreeMap<>();
+        if (headBlobs != null) {
+            newBlobs = new TreeMap<>(headBlobs);
+        }
 
         /*get staging area, stagingAdditionArea and stagingRemovalArea*/
         StagingArea s = Utils.readObject(STAGING, StagingArea.class);
