@@ -1,8 +1,6 @@
 package gitlet;
 
-import jdk.jshell.execution.Util;
 import java.io.File;
-import java.io.Serializable;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
@@ -53,11 +51,27 @@ public class Repository {
         Utils.writeObject(STAGING, new StagingArea());
     }
 
-    /** get current Commit */
+    /** get headCommit */
     private static Commit getHeadCommit() {
         String branch = Utils.readContentsAsString(HEAD);
         String id = Utils.readContentsAsString(Utils.join(BRANCHES, branch));
-        return Utils.readObject(Utils.join(COMMITS, id), Commit.class);
+        return getCommitById(id);
+    }
+
+    /** get commit by id */
+    private static Commit getCommitById(String id) {
+        if (id != null) {
+            return Utils.readObject(Utils.join(COMMITS, id), Commit.class);
+        }
+        return null;
+    }
+
+    /** get contents by blob id */
+    private static byte[] getContentsByBlobId(String id) {
+        if (id != null) {
+            return Utils.readContents(Utils.join(BLOBS, id));
+        }
+        return null;
     }
 
     /** add <fileName> into stagingAdditionArea */
@@ -190,52 +204,91 @@ public class Repository {
 
     /** list all commits in current branch */
     public static void log() {
-        /* get head commit*/
-        Commit currentCommit = getHeadCommit();
+        /* get head commit id */
+        String currentCommitId = getHeadCommit().getId();
 
-        Commit parentCommit = null;
-
-        while (currentCommit != null) {
-            /* get parent and second parent, and their ids */
-            String parentCommitId = currentCommit.getParent();
-            String secondParentCommitId = currentCommit.getSecondParent();
-            if (parentCommitId != null) {
-                parentCommit = Utils.readObject(Utils.join(COMMITS, parentCommitId), Commit.class);
-            }
-
-            System.out.println("===");
-            String currentId = currentCommit.getId();
-            System.out.println("commit " + currentId);
-
-            /* if has been merged */
-            if (parentCommitId != null && secondParentCommitId != null) {
-                System.out.println("merge: " + parentCommitId.substring(0, 6) + " " +secondParentCommitId.substring(0, 6));
-            }
-
-            Date timestamp = currentCommit.getTimestamp();
-            System.out.println("Date: " + DATE_FMT.format(timestamp));
-            String message = currentCommit.getMessage();
-            System.out.println(message);
-            System.out.println();
-
-            currentCommit = parentCommit;
+        while (currentCommitId != null) {
+            logHelper(currentCommitId);
+            Commit currentCommit = getCommitById(currentCommitId);
+            currentCommitId = currentCommit.getParent();
         }
     }
 
+    private static void logHelper(String commitId) {
+        if (commitId == null) {
+            return;
+        }
 
+        /* get commit */
+        Commit commit = getCommitById(commitId);
 
+        /* get parent and second parent's ids */
+        String parentCommitId = commit.getParent();
+        String secondParentCommitId = commit.getSecondParent();
 
+        System.out.println("===");
+        String currentId = commit.getId();
+        System.out.println("commit " + currentId);
 
+        /* if has been merged */
+        if (parentCommitId != null && secondParentCommitId != null) {
+            System.out.println("Merge: " + parentCommitId.substring(0, 7) + " " +secondParentCommitId.substring(0, 7));
+        }
 
+        Date timestamp = commit.getTimestamp();
+        System.out.println("Date: " + DATE_FMT.format(timestamp));
+        String message = commit.getMessage();
+        System.out.println(message);
+        System.out.println();
+    }
 
+    /** list all commits regardless order*/
+    public static void globalLog() {
+        List<String> allCommitIds = Utils.plainFilenamesIn(COMMITS);
+        for (String commitId : allCommitIds) {
+            logHelper(commitId);
+        }
+    }
 
+    /** get <fileName> in head commit */
+    public static void checkout(String fileName) {
+        /* get head commit id */
+        String headCommitId = getHeadCommit().getId();
+        checkout(headCommitId, fileName);
+    }
 
+    /** get <fileName> in particular commit */
+    public static void checkout(String commitId, String fileName) {
+        /* find out full id if id is abbreviated */
+        if (commitId.length() < 40) {
+            List<String> allCommitIds = Utils.plainFilenamesIn(COMMITS);
+            for (String id : allCommitIds) {
+                if (commitId.equals(id.substring(0, id.length() + 1))) {
+                    commitId = id;
+                    break;
+                }
+            }
+        }
 
+        /* get commit and blobs. if commit does not exit, exit */
+        Commit commit = getCommitById(commitId);
+        if (commit == null) {
+            System.out.println("No commit with that id exists.");
+            System.exit(0);
+        }
+        TreeMap<String, String> blobs = commit.getBlobs();
 
+        /* if <fileName> does not exit in commit, exit */
+        if (blobs == null || !blobs.containsKey(fileName)) {
+            System.out.println("File does not exist in that commit.");
+            System.exit(0);
+        }
 
+        /* get contents */
+        String blobId = blobs.get(fileName);
+        byte[] contents = getContentsByBlobId(blobId);
 
-
-
-
-
+        File source = Utils.join(CWD, fileName);
+        Utils.writeContents(source, contents);
+    }
 }

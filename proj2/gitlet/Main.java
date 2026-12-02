@@ -55,6 +55,29 @@ public class Main {
                     System.exit(0);
                 }
                 break;
+            case "global-log":
+                if (args.length == 1) {
+                    Repository.globalLog();
+                } else {
+                    System.out.println("Incorrect operands.");
+                    System.exit(0);
+                }
+                break;
+            case "checkout":
+                if (args.length == 4) {
+                    if (!args[2].equals("--")) {
+                        System.out.println("Incorrect operands.");
+                        System.exit(0);
+                    }
+                    Repository.checkout(args[1], args[3]);
+                }
+                if (args.length == 3) {
+                    if (!args[1].equals("--")) {
+                        System.out.println("Incorrect operands.");
+                        System.exit(0);
+                    }
+                    Repository.checkout(args[2]);
+                }
         }
     }
 }
