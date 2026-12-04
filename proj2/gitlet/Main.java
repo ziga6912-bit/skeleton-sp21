@@ -1,7 +1,7 @@
 package gitlet;
 
 /** Driver class for Gitlet, a subset of the Git version-control system.
- *  @author Gan
+ *  @author sh Gan
  */
 public class Main {
 
@@ -63,6 +63,22 @@ public class Main {
                     System.exit(0);
                 }
                 break;
+            case "find":
+                if (args.length == 2) {
+                    Repository.find(args[1]);
+                } else {
+                    System.out.println("Incorrect operands.");
+                    System.exit(0);
+                }
+                break;
+            case "status":
+                if (args.length == 1) {
+                    Repository.status();
+                } else {
+                    System.out.println("Incorrect operands.");
+                    System.exit(0);
+                }
+                break;
             case "checkout":
                 if (args.length == 4) {
                     if (!args[2].equals("--")) {
@@ -70,14 +86,51 @@ public class Main {
                         System.exit(0);
                     }
                     Repository.checkout(args[1], args[3]);
-                }
-                if (args.length == 3) {
+                } else if (args.length == 3) {
                     if (!args[1].equals("--")) {
                         System.out.println("Incorrect operands.");
                         System.exit(0);
                     }
                     Repository.checkout(args[2]);
+                } else if (args.length == 2) {
+                    Repository.checkoutBranch(args[1]);
+                } else {
+                    System.out.println("Incorrect operands.");
+                    System.exit(0);
                 }
+                break;
+            case "branch":
+                if (args.length != 2) {
+                    System.out.println("Incorrect operands.");
+                    System.exit(0);
+                } else {
+                    Repository.branch(args[1]);
+                }
+                break;
+            case "rm-branch":
+                if (args.length != 2) {
+                    System.out.println("Incorrect operands.");
+                    System.exit(0);
+                } else {
+                    Repository.rmBranch(args[1]);
+                }
+                break;
+            case "reset":
+                if (args.length != 2) {
+                    System.out.println("Incorrect operands.");
+                    System.exit(0);
+                } else {
+                    Repository.reset(args[1]);
+                }
+                break;
+            case "merge":
+                if (args.length != 2) {
+                    System.out.println("Incorrect operands.");
+                    System.exit(0);
+                } else {
+                    Repository.merge(args[1]);
+                }
+                break;
         }
     }
 }

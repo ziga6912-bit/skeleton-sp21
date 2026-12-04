@@ -5,10 +5,9 @@ import java.util.Date;
 import java.util.TreeMap;
 
 /** Represents a gitlet commit object.
- *  TODO: It's a good idea to give a description here of what else this Class
- *  does at a high level.
+ *  Commit class
  *
- *  @author Gan
+ *  @author sh Gan
  */
 public class Commit implements Serializable {
 

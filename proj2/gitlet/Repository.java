@@ -7,10 +7,9 @@ import java.util.*;
 import static gitlet.Utils.*;
 
 /** Represents a gitlet repository.
- *  TODO: It's a good idea to give a description here of what else this Class
- *  does at a high level.
+ *  provide methods for Main.Java
  *
- *  @author Gan
+ *  @author sh Gan
  */
 public class Repository {
 
@@ -28,7 +27,7 @@ public class Repository {
     public static final File HEAD = join(GITLET_DIR, "HEAD");
     /** The branches directory */
     public static final File BRANCHES = join(GITLET_DIR, "branches");
-    /** formal print time */
+    /** formally print time */
     private static final SimpleDateFormat DATE_FMT = new SimpleDateFormat("EEE MMM d HH:mm:ss yyyy Z", Locale.US);
 
     /** initialize */
@@ -72,6 +71,15 @@ public class Repository {
             return Utils.readContents(Utils.join(BLOBS, id));
         }
         return null;
+    }
+
+    /** get CWD files */
+    private static List<String> getCWDFiles() {
+        List<String> files = Utils.plainFilenamesIn(CWD);
+        if (files == null) {
+            files = new ArrayList<>();
+        }
+        return new ArrayList<>(files);
     }
 
     /** add <fileName> into stagingAdditionArea */
@@ -153,8 +161,7 @@ public class Repository {
         }
 
         /*clear staging area*/
-        additionArea.clear();
-        removalArea.clear();
+        s.clear();
 
         /*write in staging area*/
         Utils.writeObject(STAGING, s);
@@ -174,7 +181,7 @@ public class Repository {
 
     /** remove <fileName> from staging area or commit */
     public static void remove(String fileName) {
-        /* get file's contents */
+        /* get file */
         File source = Utils.join(CWD, fileName);
 
         /*get staging area*/
@@ -242,7 +249,7 @@ public class Repository {
         System.out.println();
     }
 
-    /** list all commits regardless order*/
+    /** list all commits regardless of order */
     public static void globalLog() {
         List<String> allCommitIds = Utils.plainFilenamesIn(COMMITS);
         for (String commitId : allCommitIds) {
@@ -250,10 +257,125 @@ public class Repository {
         }
     }
 
+    /** print commit's id if commit's message equal giving message */
+    public static void find(String message) {
+        boolean existence = false;
+        List<String> allCommitIds = Utils.plainFilenamesIn(COMMITS);
+        for (String commitId : allCommitIds) {
+            /* get commit and its message and id */
+            Commit commit = getCommitById(commitId);
+            String commitMessage = commit.getMessage();
+            String id = commit.getId();
+
+            if (commitMessage.equals(message)) {
+                System.out.println(id);
+                existence = true;
+            }
+        }
+
+        /* no such commits exist */
+        if (!existence) {
+            System.out.println("Found no commit with that message.");
+            System.exit(0);
+        }
+    }
+
+    public static void status() {
+        /* modified and unstaged files */
+        TreeSet<String> mbnsFile = new TreeSet<>();
+
+        /* untracked files */
+        List<String> candidates = getCWDFiles();
+
+        /* get head blobs */
+        TreeMap<String, String> headBlobs = getHeadCommit().getBlobs();
+
+        /* get all branches by String order */
+        List<String> branches = Utils.plainFilenamesIn(BRANCHES);
+
+        /* get HEAD */
+        String headBranch = Utils.readContentsAsString(HEAD);
+
+        System.out.println("=== Branches ===");
+        for (String branch : branches) {
+            if (branch.equals(headBranch)) {
+                System.out.println("*" + branch);
+            } else {
+                System.out.println(branch);
+            }
+        }
+        System.out.println();
+
+        /* get staging area, stagingAdditionArea and stagingRemovalArea */
+        StagingArea s = Utils.readObject(STAGING, StagingArea.class);
+        TreeMap<String, String> additionArea = s.getAdditions();
+        TreeSet<String> removalArea = s.getRemovals();
+
+        System.out.println("=== Staged Files ===");
+        for (String name : additionArea.keySet()) {
+            System.out.println(name);
+
+            /* delete files tracked by stagingAdditionArea */
+            candidates.remove(name);
+
+            /* Staged for addition, but with different contents than in the working directory or be deleted in directory */
+            String stagedId = additionArea.get(name);
+            File source = Utils.join(CWD, name);
+            if (source.exists()) {
+                String cwdId = Utils.sha1(Utils.serialize(Utils.readContents(source)));
+                if (!stagedId.equals(cwdId)) {
+                    mbnsFile.add(name+ " (modified)");
+                }
+            } else {
+                mbnsFile.add(name + " (deleted)");
+            }
+        }
+        System.out.println();
+
+        System.out.println("=== Removed Files ===");
+        for (String name : removalArea) {
+            System.out.println(name);
+        }
+        System.out.println();
+
+        for (String name : headBlobs.keySet()) {
+            /* delete files tracked by commit */
+            candidates.remove(name);
+
+            String commitBlobid = headBlobs.get(name);
+            File source = Utils.join(CWD, name);
+            if (source.exists()) {
+                String cwdId = Utils.sha1(Utils.serialize(Utils.readContents(source)));
+                /* Tracked in the current commit, changed in the working directory, but not staged */
+                if (!commitBlobid.equals(cwdId) && !s.isStagedForAddition(name) && !s.isStagedForRemoval(name)) {
+                    mbnsFile.add(name + " (modified)");
+                }
+            } else {
+                /* Not staged for removal, but tracked in the current commit and deleted from the working directory */
+                if (!s.isStagedForRemoval(name)) {
+                    mbnsFile.add(name + " (deleted)");
+                }
+            }
+        }
+
+        System.out.println("=== Modifications Not Staged For Commit ===");
+        for (String file : mbnsFile) {
+            System.out.println(file);
+        }
+        System.out.println();
+
+        System.out.println("=== Untracked Files ===");
+        for (String file : candidates) {
+            System.out.println(file);
+        }
+        System.out.println();
+    }
+
     /** get <fileName> in head commit */
     public static void checkout(String fileName) {
         /* get head commit id */
         String headCommitId = getHeadCommit().getId();
+
         checkout(headCommitId, fileName);
     }
 
@@ -270,7 +392,7 @@ public class Repository {
             }
         }
 
-        /* get commit and blobs. if commit does not exit, exit */
+        /* get commit and blobs. if commit does not exist, exit */
         Commit commit = getCommitById(commitId);
         if (commit == null) {
             System.out.println("No commit with that id exists.");
@@ -278,7 +400,7 @@ public class Repository {
         }
         TreeMap<String, String> blobs = commit.getBlobs();
 
-        /* if <fileName> does not exit in commit, exit */
+        /* if <fileName> does not exist in commit, exit */
         if (blobs == null || !blobs.containsKey(fileName)) {
             System.out.println("File does not exist in that commit.");
             System.exit(0);
@@ -290,5 +412,202 @@ public class Repository {
 
         File source = Utils.join(CWD, fileName);
         Utils.writeContents(source, contents);
+    }
+
+    /** check out branch */
+    public static void checkoutBranch(String branch) {
+        /* get branch */
+        File source = Utils.join(BRANCHES, branch);
+
+        /* get current branch */
+        String currentBranch = Utils.readContentsAsString(HEAD);
+
+        /* if no such branch exists, exit */
+        if (!source.exists()) {
+            System.out.println("No such branch exists.");
+            System.exit(0);
+        }
+
+        /* if branch is current branch, exit */
+        if (branch.equals(currentBranch)) {
+            System.out.println("No need to checkout the current branch.");
+            System.exit(0);
+        }
+
+        /* get branch commit, HeadCommit and their blobs */
+        String branchCommitID = Utils.readContentsAsString(source);
+        Commit branchCommit = getCommitById(branchCommitID);
+        Commit headCommit = getHeadCommit();
+        TreeMap<String, String> branchCommitBlobs = branchCommit.getBlobs();
+        TreeMap<String, String> headCommitBlobs = headCommit.getBlobs();
+
+        /* get CWD files */
+        List<String> CWDFiles = getCWDFiles();
+
+        /* If a working file is untracked in the current branch and would be overwritten by the checkout, exit */
+        for (String file : CWDFiles) {
+            if (!headCommitBlobs.containsKey(file) && branchCommitBlobs.containsKey(file)) {
+                System.out.println("There is an untracked file in the way; delete it, or add and commit it first.");
+                System.exit(0);
+            }
+
+            /* Any files that are tracked in the current branch but are not present in the checked-out branch are deleted */
+            if (headCommitBlobs.containsKey(file) && !branchCommitBlobs.containsKey(file)) {
+                Utils.join(CWD, file).delete();
+            }
+        }
+
+        /* get all files in branch commit and put they in  CWD */
+        for (String file : branchCommitBlobs.keySet()) {
+            byte[] fileContents = getContentsByBlobId(branchCommitBlobs.get(file));
+            Utils.writeContents(Utils.join(CWD, file), fileContents);
+        }
+
+        /* change HEAD */
+        Utils.writeContents(HEAD, branch);
+
+        /* clear staging area */
+        StagingArea s = Utils.readObject(STAGING, StagingArea.class);
+        s.clear();
+        Utils.writeObject(STAGING, s);
+    }
+
+    /** create a new branch */
+    public static void branch(String branchName) {
+        /* if branchName exists, exit */
+        File source = Utils.join(BRANCHES, branchName);
+        if (source.exists()) {
+            System.out.println("A branch with that name already exists.");
+            System.exit(0);
+        }
+
+        /* get head commit id*/
+        String id = getHeadCommit().getId();
+
+        Utils.writeContents(source, id);
+    }
+
+    /** remove giving branch */
+    public static void rmBranch(String branchName) {
+        /* if branchName exists, exit */
+        File source = Utils.join(BRANCHES, branchName);
+        if (source.exists()) {
+            System.out.println("A branch with that name already exists.");
+            System.exit(0);
+        }
+
+        /* get current branch */
+        String currentBranch = Utils.readContentsAsString(HEAD);
+
+        /* if branch is current branch, exit */
+        if (branchName.equals(currentBranch)) {
+            System.out.println("Cannot remove the current branch.");
+            System.exit(0);
+        }
+
+        source.delete();
+    }
+
+    public static void reset(String id) {
+        /* get commit's blobs */
+        TreeMap<String, String> blobs = getCommitById(id).getBlobs();
+
+        /* get current commit's blobs */
+        TreeMap<String, String> branchCommitBlobs = getHeadCommit().getBlobs();
+
+        /* get CWD files */
+        List<String> CWDFiles = getCWDFiles();
+
+        /* If a working file is untracked in the current branch and would be overwritten by the reset, exit */
+        for (String file : CWDFiles) {
+            if (!blobs.containsKey(file) && branchCommitBlobs.containsKey(file)) {
+                System.out.println("There is an untracked file in the way; delete it, or add and commit it first.");
+                System.exit(0);
+            }
+
+            /* Removes tracked files that are not present in that commit. */
+            if (blobs.containsKey(file) && !branchCommitBlobs.containsKey(file)) {
+                join(CWD, file).delete();
+            }
+        }
+
+        for (String fileName : blobs.keySet()) {
+            checkout(id, fileName);
+        }
+
+        /* change HEAD */
+        String branch = readContentsAsString(HEAD);
+        writeContents(join(BRANCHES, branch), id);
+    }
+
+    /** merge giving branch into current branch */
+    public static void merge(String branchName) {
+        /* if staging area is empty, exit */
+        StagingArea s = Utils.readObject(STAGING, StagingArea.class);
+        if (s.isEmpty()) {
+            System.out.println("You have uncommitted changes.");
+            System.exit(0);
+        }
+
+        /* if giving branch does not exist, exit */
+        File source = Utils.join(BRANCHES, branchName);
+        if (!source.exists()) {
+            System.out.println("A branch with that name does not exist.");
+            System.exit(0);
+        }
+
+        /* if giving branch equals current branch, exit */
+        String currentBranch = Utils.readContentsAsString(HEAD);
+        if (currentBranch.equals(branchName)) {
+            System.out.println("Cannot merge a branch with itself.");
+            System.exit(0);
+        }
+
+        /* get current commit and branch commit */
+        Commit currentCommit = getHeadCommit();
+        String branchCommitID = Utils.readContentsAsString(Utils.join(BRANCHES, branchName));
+        Commit branchCommit = getCommitById(branchCommitID);
+
+        /* get split point */
+        Commit splitPoint = mergeHelper(branchName);
+
+        /* if split point equals branch commit, exit */
+        if (splitPoint == branchCommit) {
+            System.out.println("Given branch is an ancestor of the current branch.");
+            System.exit(0);
+        }
+
+        /* if split point equals current commit, exit */
+        if (splitPoint == currentCommit) {
+            checkoutBranch(currentBranch);
+            System.out.println("Current branch fast-forwarded.");
+            System.exit(0);
+        }
+    }
+
+    /** get split point */
+    private static Commit mergeHelper(String branchName) {
+        /* get current commit id */
+        String currentCommitId = getHeadCommit().getId();
+
+        /* commits in current branch */
+        TreeSet<String> commits = new TreeSet<>();
+        while (currentCommitId != null) {
+            commits.add(currentCommitId);
+            Commit currentCommit = getCommitById(currentCommitId);
+            currentCommitId = currentCommit.getParent();
+        }
+
+        /* get branchName commit id */
+        String branchCommitId = Utils.readContentsAsString(Utils.join(BRANCHES, branchName));
+
+        while (branchCommitId != null) {
+            Commit branchCommit = getCommitById(branchCommitId);
+            if (commits.contains(branchCommitId)) {
+                return branchCommit;
+            }
+            branchCommitId = branchCommit.getParent();
+        }
+        return null;
     }
 }

@@ -15,6 +15,17 @@ public class StagingArea implements Serializable {
         removals = new TreeSet<>();
     }
 
+    /** clear staging area */
+    public void clear() {
+        additions.clear();
+        removals.clear();
+    }
+
+    /** check whether staging area is empty */
+    public boolean isEmpty() {
+        return additions.isEmpty() && removals.isEmpty();
+    }
+
     /** get stagingAdditionArea */
     public TreeMap<String, String> getAdditions() {
         return additions;
