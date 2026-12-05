@@ -1,6 +1,8 @@
 package gitlet;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
@@ -28,13 +30,15 @@ public class Repository {
     /** The branches directory */
     public static final File BRANCHES = join(GITLET_DIR, "branches");
     /** formally print time */
-    private static final SimpleDateFormat DATE_FMT = new SimpleDateFormat("EEE MMM d HH:mm:ss yyyy Z", Locale.US);
+    private static final SimpleDateFormat DATE_FMT =
+            new SimpleDateFormat("EEE MMM d HH:mm:ss yyyy Z", Locale.US);
 
     /** initialize */
     public static void initialize() {
         /* if has been initialized, exit*/
         if (GITLET_DIR.isDirectory()) {
-            System.out.println("A Gitlet version-control system already exists in the current directory.");
+            System.out.println("A Gitlet version-control system " +
+                    "already exists in the current directory.");
             System.exit(0);
         }
 
@@ -125,7 +129,7 @@ public class Repository {
     }
 
     /** commit */
-    public static void commit(String message) {
+    public static void commit(String message, String secondParent) {
         /* every commit needs a message*/
         if (message == null) {
             System.out.println("Please enter a commit message.");
@@ -167,7 +171,7 @@ public class Repository {
         Utils.writeObject(STAGING, s);
 
         /* new commit and its id */
-        Commit newCommit = new Commit(message, new Date(), newBlobs, headId, null);
+        Commit newCommit = new Commit(message, new Date(), newBlobs, headId, secondParent);
         String newId = newCommit.getId();
 
         /* modify file HEAD */
@@ -239,7 +243,8 @@ public class Repository {
 
         /* if has been merged */
         if (parentCommitId != null && secondParentCommitId != null) {
-            System.out.println("Merge: " + parentCommitId.substring(0, 7) + " " +secondParentCommitId.substring(0, 7));
+            System.out.println("Merge: " + parentCommitId.substring(0, 7)
+                    + " " + secondParentCommitId.substring(0, 7));
         }
 
         Date timestamp = commit.getTimestamp();
@@ -542,6 +547,9 @@ public class Repository {
 
     /** merge giving branch into current branch */
     public static void merge(String branchName) {
+        /* conflict */
+        boolean conflict = false;
+
         /* if staging area is empty, exit */
         StagingArea s = Utils.readObject(STAGING, StagingArea.class);
         if (s.isEmpty()) {
@@ -563,13 +571,27 @@ public class Repository {
             System.exit(0);
         }
 
-        /* get current commit and branch commit */
+        /* get current commit, branch commit and their blobs */
         Commit currentCommit = getHeadCommit();
         String branchCommitID = Utils.readContentsAsString(Utils.join(BRANCHES, branchName));
         Commit branchCommit = getCommitById(branchCommitID);
+        TreeMap<String, String> currentCommitBlobs = currentCommit.getBlobs();
+        TreeMap<String, String> branchCommitBlobs = branchCommit.getBlobs();
 
-        /* get split point */
-        Commit splitPoint = mergeHelper(branchName);
+        /* If a working file is untracked in the current branch and would be overwritten by the merge, exit */
+        for (String file : getCWDFiles()) {
+            if (!currentCommitBlobs.containsKey(file) && branchCommitBlobs.containsKey(file)) {
+                System.out.println("There is an untracked file in the way; delete it, or add and commit it first.");
+                System.exit(0);
+            }
+        }
+
+        /* get split point and its blobs */
+        Commit splitPoint = getSplitPoint(branchName);
+        TreeMap<String, String> splitPointBlobs = new TreeMap<>();
+        if (splitPoint != null) {
+            splitPointBlobs = splitPoint.getBlobs();
+        }
 
         /* if split point equals branch commit, exit */
         if (splitPoint == branchCommit) {
@@ -583,10 +605,96 @@ public class Repository {
             System.out.println("Current branch fast-forwarded.");
             System.exit(0);
         }
+
+        /* files in split point */
+        for (String file : splitPointBlobs.keySet()) {
+            /* files do not be modified in current commit  */
+            if (eq(file, currentCommitBlobs, splitPointBlobs)) {
+                /* files delete in branch commit */
+                if (!branchCommitBlobs.containsKey(file)) {
+                    s.stageForRemoval(file);
+                }
+                /* files which modified in branch commit */
+                if (!eq(file, splitPointBlobs, branchCommitBlobs)) {
+                    s.stageForAddition(file, branchCommitBlobs.get(file));
+                }
+                /* files which modified in both current commit and branch commit */
+            } else if (!eq(file, currentCommitBlobs, branchCommitBlobs)) {
+                /* files which modified in different ways */
+                if (!eq(file, currentCommitBlobs, branchCommitBlobs)) {
+                    String conflictContentsId = writeConflict(file, currentCommitBlobs, branchCommitBlobs);
+                    s.stageForAddition(file, conflictContentsId);
+                    conflict = true;
+                }
+            }
+        }
+
+        /* files not in split point but in current commit */
+        for (String file : currentCommitBlobs.keySet()) {
+            /* files in branch commit */
+            if (!splitPointBlobs.containsKey(file) && branchCommitBlobs.containsKey(file)) {
+                if (!eq(file, currentCommitBlobs, branchCommitBlobs)) {
+                    String conflictContentsId = writeConflict(file, currentCommitBlobs, branchCommitBlobs);
+                    s.stageForAddition(file, conflictContentsId);
+                    conflict = true;
+                }
+            }
+        }
+
+        /* files neither in split point nor in current commit but in branch commit */
+        for (String file : branchCommitBlobs.keySet()) {
+            if (!splitPointBlobs.containsKey(file) && !currentCommitBlobs.containsKey(file)) {
+                checkout(branchCommitID, file);
+                s.stageForAddition(file, branchCommitBlobs.get(file));
+            }
+        }
+
+        /*write in staging area*/
+        Utils.writeObject(STAGING, s);
+
+        /* commit */
+        commit("Merged " + branchName + " into " + currentBranch + ".", branchCommitID);
+
+        /* if conflict */
+        if (conflict) {
+            System.out.println("Encountered a merge conflict.");
+        }
     }
 
-    /** get split point */
-    private static Commit mergeHelper(String branchName) {
+    /** Merge Helper --- write conflict */
+    private static String writeConflict(String fileName, TreeMap<String, String> c, TreeMap<String, String> g) {
+        byte[] header = "<<<<<<< HEAD\n".getBytes(StandardCharsets.UTF_8);
+        byte[] mid    = "=======\n".getBytes(StandardCharsets.UTF_8);
+        byte[] tail   = ">>>>>>>\n".getBytes(StandardCharsets.UTF_8);
+        byte[] currentContents = getContentsByBlobId(c.get(fileName));
+        byte[] givingContents = getContentsByBlobId(g.get(fileName));
+
+        byte[] merge = concat(header, currentContents , mid, givingContents ,tail);
+        String blobsId = Utils.sha1(merge);
+
+        /* override contents */
+        File source = new File(fileName);
+        Utils.writeContents(source, blobsId);
+
+        return blobsId;
+    }
+
+    /** Merger Helper --- concatenate byte[] */
+    private static byte[] concat(byte[]... parts) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (byte[] p : parts) {
+            out.writeBytes(p);
+        }
+        return out.toByteArray();
+    }
+
+    /** Merge Helper --- check file whether equal in different commit */
+    private static boolean eq(String fileName, TreeMap<String, String> c, TreeMap<String, String> g) {
+        return c.get(fileName).equals(g.get(fileName));
+    }
+
+    /** Merge Helper --- get split point */
+    private static Commit getSplitPoint(String branchName) {
         /* get current commit id */
         String currentCommitId = getHeadCommit().getId();
 

@@ -25,12 +25,12 @@ public class Commit implements Serializable {
     private transient String id;
 
     /** constructor */
-    public Commit(String message, Date timestamp, TreeMap<String, String> blobs, String parent, String secondParent) {
-        this.message = message;
-        this.timestamp = timestamp;
-        this.blobs = blobs;
-        this.parent = parent;
-        this.secondParent = secondParent;
+    public Commit(String m, Date t, TreeMap<String, String> b, String p, String sp) {
+        this.message = m;
+        this.timestamp = t;
+        this.blobs = b;
+        this.parent = p;
+        this.secondParent = sp;
     }
 
     /** overloading the constructor Commit for initialCommit*/

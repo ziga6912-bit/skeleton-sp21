@@ -36,7 +36,7 @@ public class Main {
                     System.out.println("Incorrect operands.");
                     System.exit(0);
                 } else {
-                    Repository.commit(args[1]);
+                    Repository.commit(args[1], null);
                 }
                 break;
             case "rm":
