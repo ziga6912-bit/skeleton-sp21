@@ -5,7 +5,6 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.*;
-
 import static gitlet.Utils.*;
 
 /** Represents a gitlet repository.
@@ -81,7 +80,7 @@ public class Repository {
     }
 
     /** get CWD files */
-    private static List<String> getCWDFiles() {
+    private static List<String> getCwdFiles() {
         List<String> files = Utils.plainFilenamesIn(CWD);
         if (files == null) {
             files = new ArrayList<>();
@@ -295,14 +294,13 @@ public class Repository {
         /* modified and unstaged files */
         TreeSet<String> mbnsFile = new TreeSet<>();
         /* untracked files */
-        List<String> candidates = getCWDFiles();
+        List<String> candidates = getCwdFiles();
         /* get head blobs */
         TreeMap<String, String> headBlobs = getHeadCommit().getBlobs();
         /* get all branches by String order */
         List<String> branches = Utils.plainFilenamesIn(BRANCHES);
         /* get HEAD */
         String headBranch = Utils.readContentsAsString(HEAD);
-
         System.out.println("=== Branches ===");
         for (String branch : branches) {
             if (branch.equals(headBranch)) {
@@ -312,37 +310,34 @@ public class Repository {
             }
         }
         System.out.println();
-
         /* get staging area, stagingAdditionArea and stagingRemovalArea */
         StagingArea s = Utils.readObject(STAGING, StagingArea.class);
         TreeMap<String, String> additionArea = s.getAdditions();
         TreeSet<String> removalArea = s.getRemovals();
-
         System.out.println("=== Staged Files ===");
         for (String name : additionArea.keySet()) {
             System.out.println(name);
             /* delete files tracked by stagingAdditionArea */
             candidates.remove(name);
-            /* Staged for addition, but with different contents than in the working directory or be deleted in directory */
+            /* Staged for addition, but with different contents than in the working directory
+             or be deleted in directory */
             String stagedId = additionArea.get(name);
             File source = Utils.join(CWD, name);
             if (source.exists()) {
                 String cwdId = Utils.sha1(Utils.readContents(source));
                 if (!stagedId.equals(cwdId)) {
-                    mbnsFile.add(name+ " (modified)");
+                    mbnsFile.add(name + " (modified)");
                 }
             } else {
                 mbnsFile.add(name + " (deleted)");
             }
         }
         System.out.println();
-
         System.out.println("=== Removed Files ===");
         for (String name : removalArea) {
             System.out.println(name);
         }
         System.out.println();
-
         for (String name : headBlobs.keySet()) {
             /* delete files tracked by commit */
             candidates.remove(name);
@@ -351,23 +346,23 @@ public class Repository {
             if (source.exists()) {
                 String cwdId = Utils.sha1(Utils.readContents(source));
                 /* Tracked in the current commit, changed in the working directory, but not staged */
-                if (!commitBlobId.equals(cwdId) && !s.isStagedForAddition(name) && !s.isStagedForRemoval(name)) {
+                if (!commitBlobId.equals(cwdId) && !s.isStagedForAddition(name)
+                        && !s.isStagedForRemoval(name)) {
                     mbnsFile.add(name + " (modified)");
                 }
             } else {
-                /* Not staged for removal, but tracked in the current commit and deleted from the working directory */
+                /* Not staged for removal, but tracked in the current commit
+                 and deleted from the working directory */
                 if (!s.isStagedForRemoval(name)) {
                     mbnsFile.add(name + " (deleted)");
                 }
             }
         }
-
         System.out.println("=== Modifications Not Staged For Commit ===");
         for (String file : mbnsFile) {
             System.out.println(file);
         }
         System.out.println();
-
         System.out.println("=== Untracked Files ===");
         for (String file : candidates) {
             System.out.println(file);
@@ -389,7 +384,7 @@ public class Repository {
         if (commitId.length() < 40) {
             List<String> allCommitIds = Utils.plainFilenamesIn(COMMITS);
             for (String id : allCommitIds) {
-                if (commitId.equals(id.substring(0, id.length() + 1))) {
+                if (commitId.equals(id.substring(0, commitId.length()))) {
                     commitId = id;
                     break;
                 }
@@ -446,10 +441,10 @@ public class Repository {
         TreeMap<String, String> headCommitBlobs = headCommit.getBlobs();
 
         /* get CWD files */
-        List<String> CWDFiles = getCWDFiles();
+        List<String> CwdFiles = getCwdFiles();
 
         /* If a working file is untracked in the current branch and would be overwritten by the checkout, exit */
-        for (String file : CWDFiles) {
+        for (String file : CwdFiles) {
             if (!headCommitBlobs.containsKey(file) && branchCommitBlobs.containsKey(file)) {
                 System.out.println("There is an untracked file in the way; delete it, or add and commit it first.");
                 System.exit(0);
@@ -513,6 +508,17 @@ public class Repository {
     }
 
     public static void reset(String id) {
+        /* find out full id if id is abbreviated */
+        if (id.length() < 40) {
+            List<String> allCommitIds = Utils.plainFilenamesIn(COMMITS);
+            for (String commitId : allCommitIds) {
+                if (id.equals(commitId.substring(0, id.length()))) {
+                    id = commitId;
+                    break;
+                }
+            }
+        }
+
         /* get commit's blobs */
         Commit branchCommit = getCommitById(id);
         if (branchCommit == null) {
@@ -525,12 +531,13 @@ public class Repository {
         TreeMap<String, String> currentCommitBlobs = getHeadCommit().getBlobs();
 
         /* get CWD files */
-        List<String> CWDFiles = getCWDFiles();
+        List<String> CWDFiles = getCwdFiles();
 
         /* If a working file is untracked in the current branch and would be overwritten by the reset, exit */
         for (String file : CWDFiles) {
             if (branchCommitBlobs.containsKey(file) && !currentCommitBlobs.containsKey(file)) {
-                System.out.println("There is an untracked file in the way; delete it, or add and commit it first.");
+                System.out.println("There is an untracked file in the way; "
+                        + "delete it, or add and commit it first.");
                 System.exit(0);
             }
 
@@ -583,9 +590,10 @@ public class Repository {
         TreeMap<String, String> branchCommitBlobs = branchCommit.getBlobs();
 
         /* If a working file is untracked in the current branch and would be overwritten by the merge, exit */
-        for (String file : getCWDFiles()) {
+        for (String file : getCwdFiles()) {
             if (!currentCommitBlobs.containsKey(file) && branchCommitBlobs.containsKey(file)) {
-                System.out.println("There is an untracked file in the way; delete it, or add and commit it first.");
+                System.out.println("There is an untracked file in the way; "
+                        + "delete it, or add and commit it first.");
                 System.exit(0);
             }
         }
@@ -622,10 +630,13 @@ public class Repository {
                 /* files delete in branch commit */
                 if (!branchCommitBlobs.containsKey(file)) {
                     s.stageForRemoval(file);
+                    fileSource.delete();
                 }
                 /* files which modified in branch commit */
                 if (!eq(file, splitPointBlobs, branchCommitBlobs)) {
-                    Utils.writeContents(fileSource, getContentsByBlobId(branchCommitBlobs.get(file)));
+                    if (getContentsByBlobId(branchCommitBlobs.get(file)) != null) {
+                        Utils.writeContents(fileSource, getContentsByBlobId(branchCommitBlobs.get(file)));
+                    }
                     s.stageForAddition(file, branchCommitBlobs.get(file));
                 }
                 /* files which modified in both current commit and branch commit */
@@ -672,14 +683,15 @@ public class Repository {
     }
 
     /** Merge Helper --- write conflict */
-    private static String writeConflict(String fileName, TreeMap<String, String> c, TreeMap<String, String> g) {
+    private static String writeConflict(String fileName, TreeMap<String, String> c,
+                                        TreeMap<String, String> g) {
         byte[] header = "<<<<<<< HEAD\n".getBytes(StandardCharsets.UTF_8);
         byte[] mid    = "=======\n".getBytes(StandardCharsets.UTF_8);
         byte[] tail   = ">>>>>>>\n".getBytes(StandardCharsets.UTF_8);
         byte[] currentContents = getContentsByBlobId(c.get(fileName));
         byte[] givingContents = getContentsByBlobId(g.get(fileName));
 
-        byte[] merge = concat(header, currentContents , mid, givingContents ,tail);
+        byte[] merge = concat(header, currentContents, mid, givingContents, tail);
         String blobsId = Utils.sha1(merge);
 
         /* override contents */
@@ -699,8 +711,12 @@ public class Repository {
     }
 
     /** Merge Helper --- check file whether equal in different commit */
-    private static boolean eq(String fileName, TreeMap<String, String> c, TreeMap<String, String> g) {
-        return c.get(fileName).equals(g.get(fileName));
+    private static boolean eq(String file, TreeMap<String, String> c,
+                              TreeMap<String, String> g) {
+        if (c.get(file) == null) {
+            return g.get(file) == null;
+        }
+        return c.get(file).equals(g.get(file));
     }
 
     /** Merge Helper --- get split point */

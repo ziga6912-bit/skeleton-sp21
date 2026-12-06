@@ -1,9 +1,17 @@
 package gitlet;
 
+import java.io.File;
+import static gitlet.Utils.join;
+
 /** Driver class for Gitlet, a subset of the Git version-control system.
  *  @author sh Gan
  */
 public class Main {
+
+    /** The current working directory. */
+    private static final File CWD = new File(System.getProperty("user.dir"));
+    /** The .gitlet directory. */
+    private static final File GITLET_DIR = join(CWD, ".gitlet");
 
     /** Usage: java gitlet.Main ARGS, where ARGS contains
      *  <COMMAND> <OPERAND1> <OPERAND2> ... 
@@ -24,6 +32,10 @@ public class Main {
                 }
                 break;
             case "add":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length != 2) {
                     System.out.println("Incorrect operands.");
                     System.exit(0);
@@ -32,6 +44,10 @@ public class Main {
                 }
                 break;
             case "commit":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length != 2) {
                     System.out.println("Incorrect operands.");
                     System.exit(0);
@@ -40,6 +56,10 @@ public class Main {
                 }
                 break;
             case "rm":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length != 2) {
                     System.out.println("Incorrect operands.");
                     System.exit(0);
@@ -48,6 +68,10 @@ public class Main {
                 }
                 break;
             case "log":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length == 1) {
                     Repository.log();
                 } else {
@@ -56,6 +80,10 @@ public class Main {
                 }
                 break;
             case "global-log":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length == 1) {
                     Repository.globalLog();
                 } else {
@@ -64,6 +92,10 @@ public class Main {
                 }
                 break;
             case "find":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length == 2) {
                     Repository.find(args[1]);
                 } else {
@@ -72,6 +104,10 @@ public class Main {
                 }
                 break;
             case "status":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length == 1) {
                     Repository.status();
                 } else {
@@ -80,6 +116,10 @@ public class Main {
                 }
                 break;
             case "checkout":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length == 4) {
                     if (!args[2].equals("--")) {
                         System.out.println("Incorrect operands.");
@@ -100,6 +140,10 @@ public class Main {
                 }
                 break;
             case "branch":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length != 2) {
                     System.out.println("Incorrect operands.");
                     System.exit(0);
@@ -108,6 +152,10 @@ public class Main {
                 }
                 break;
             case "rm-branch":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length != 2) {
                     System.out.println("Incorrect operands.");
                     System.exit(0);
@@ -116,6 +164,10 @@ public class Main {
                 }
                 break;
             case "reset":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length != 2) {
                     System.out.println("Incorrect operands.");
                     System.exit(0);
@@ -124,6 +176,10 @@ public class Main {
                 }
                 break;
             case "merge":
+                if (!GITLET_DIR.exists()) {
+                    System.out.println("Not in an initialized Gitlet directory.");
+                    System.exit(0);
+                }
                 if (args.length != 2) {
                     System.out.println("Incorrect operands.");
                     System.exit(0);
@@ -131,6 +187,9 @@ public class Main {
                     Repository.merge(args[1]);
                 }
                 break;
+            default:
+                System.out.println("No command with that name exists. ");
+                System.exit(0);
         }
     }
 }
