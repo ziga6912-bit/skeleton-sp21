@@ -35,7 +35,7 @@ public class Commit implements Serializable {
 
     /** overloading the constructor Commit for initialCommit*/
     public static Commit initialCommit() {
-        return new Commit("initial commit", new Date(0), null, null, null);
+        return new Commit("initial commit", new Date(0), new TreeMap<>(), null, null);
     }
 
     /** return commit's id*/
