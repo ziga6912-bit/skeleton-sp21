@@ -571,6 +571,11 @@ public class Repository {
     /** merge giving branch into current branch */
     public static void merge(String branchName) {
         boolean conflict = false; /* conflict */
+        File source = Utils.join(BRANCHES, branchName);
+        if (!source.exists()) { /* if giving branch does not exist, exit */
+            System.out.println("A branch with that name does not exist.");
+            System.exit(0);
+        }
         StagingArea s = Utils.readObject(STAGING, StagingArea.class);
         String currentBranch = Utils.readContentsAsString(HEAD);
         /* get current commit, branch commit and their blobs */
@@ -647,11 +652,6 @@ public class Repository {
         StagingArea s = Utils.readObject(STAGING, StagingArea.class);
         if (!s.isEmpty()) { /* if staging area is empty, exit */
             System.out.println("You have uncommitted changes.");
-            System.exit(0);
-        }
-        File source = Utils.join(BRANCHES, branchName);
-        if (!source.exists()) { /* if giving branch does not exist, exit */
-            System.out.println("A branch with that name does not exist.");
             System.exit(0);
         }
         String currentBranch = Utils.readContentsAsString(HEAD);
