@@ -345,7 +345,8 @@ public class Repository {
             File source = Utils.join(CWD, name);
             if (source.exists()) {
                 String cwdId = Utils.sha1(Utils.readContents(source));
-                /* Tracked in the current commit, changed in the working directory, but not staged */
+                /* Tracked in the current commit,
+                changed in the working directory, but not staged */
                 if (!commitBlobId.equals(cwdId) && !s.isStagedForAddition(name)
                         && !s.isStagedForRemoval(name)) {
                     mbnsFile.add(name + " (modified)");
@@ -441,16 +442,19 @@ public class Repository {
         TreeMap<String, String> headCommitBlobs = headCommit.getBlobs();
 
         /* get CWD files */
-        List<String> CwdFiles = getCwdFiles();
+        List<String> cwdFiles = getCwdFiles();
 
-        /* If a working file is untracked in the current branch and would be overwritten by the checkout, exit */
-        for (String file : CwdFiles) {
+        /* If a working file is untracked in the current branch
+        and would be overwritten by the checkout, exit */
+        for (String file : cwdFiles) {
             if (!headCommitBlobs.containsKey(file) && branchCommitBlobs.containsKey(file)) {
-                System.out.println("There is an untracked file in the way; delete it, or add and commit it first.");
+                System.out.println("There is an untracked file in the way; "
+                        + "delete it, or add and commit it first.");
                 System.exit(0);
             }
 
-            /* Any files that are tracked in the current branch but are not present in the checked-out branch are deleted */
+            /* Any files that are tracked in the current branch
+            but are not present in the checked-out branch are deleted */
             if (headCommitBlobs.containsKey(file) && !branchCommitBlobs.containsKey(file)) {
                 Utils.join(CWD, file).delete();
             }
@@ -519,6 +523,9 @@ public class Repository {
             }
         }
 
+        /* get staging area */
+        StagingArea s = Utils.readObject(STAGING, StagingArea.class);
+
         /* get commit's blobs */
         Commit branchCommit = getCommitById(id);
         if (branchCommit == null) {
@@ -531,10 +538,10 @@ public class Repository {
         TreeMap<String, String> currentCommitBlobs = getHeadCommit().getBlobs();
 
         /* get CWD files */
-        List<String> CWDFiles = getCwdFiles();
+        List<String> cwdFiles = getCwdFiles();
 
         /* If a working file is untracked in the current branch and would be overwritten by the reset, exit */
-        for (String file : CWDFiles) {
+        for (String file : cwdFiles) {
             if (branchCommitBlobs.containsKey(file) && !currentCommitBlobs.containsKey(file)) {
                 System.out.println("There is an untracked file in the way; "
                         + "delete it, or add and commit it first.");
@@ -554,50 +561,44 @@ public class Repository {
         /* change HEAD */
         String branch = readContentsAsString(HEAD);
         writeContents(join(BRANCHES, branch), id);
+
+        /* clear staging area */
+        s.clear();
+        Utils.writeObject(STAGING, s);
     }
 
     /** merge giving branch into current branch */
     public static void merge(String branchName) {
-        /* conflict */
-        boolean conflict = false;
-
-        /* if staging area is empty, exit */
+        boolean conflict = false;/* conflict */
         StagingArea s = Utils.readObject(STAGING, StagingArea.class);
-        if (!s.isEmpty()) {
+        if (!s.isEmpty()) {/* if staging area is empty, exit */
             System.out.println("You have uncommitted changes.");
             System.exit(0);
         }
-
-        /* if giving branch does not exist, exit */
         File source = Utils.join(BRANCHES, branchName);
-        if (!source.exists()) {
+        if (!source.exists()) {/* if giving branch does not exist, exit */
             System.out.println("A branch with that name does not exist.");
             System.exit(0);
         }
-
-        /* if giving branch equals current branch, exit */
         String currentBranch = Utils.readContentsAsString(HEAD);
-        if (currentBranch.equals(branchName)) {
+        if (currentBranch.equals(branchName)) {/* if giving branch equals current branch, exit */
             System.out.println("Cannot merge a branch with itself.");
             System.exit(0);
         }
-
         /* get current commit, branch commit and their blobs */
         Commit currentCommit = getHeadCommit();
         String branchCommitId = Utils.readContentsAsString(Utils.join(BRANCHES, branchName));
         Commit branchCommit = getCommitById(branchCommitId);
         TreeMap<String, String> currentCommitBlobs = currentCommit.getBlobs();
         TreeMap<String, String> branchCommitBlobs = branchCommit.getBlobs();
-
-        /* If a working file is untracked in the current branch and would be overwritten by the merge, exit */
-        for (String file : getCwdFiles()) {
+        for (String file : getCwdFiles()) {/* If a working file is untracked in the current branch
+        and would be overwritten by the merge, exit */
             if (!currentCommitBlobs.containsKey(file) && branchCommitBlobs.containsKey(file)) {
                 System.out.println("There is an untracked file in the way; "
                         + "delete it, or add and commit it first.");
                 System.exit(0);
             }
         }
-
         /* get split point and its blobs and id */
         Commit splitPoint = getSplitPoint(branchName);
         String splitPointId = "WhirlPool";
@@ -606,34 +607,24 @@ public class Repository {
             splitPointId =  splitPoint.getId();
             splitPointBlobs = splitPoint.getBlobs();
         }
-
-        /* if split point equals branch commit, exit */
-        if (splitPointId.equals(branchCommitId)) {
+        if (splitPointId.equals(branchCommitId)) {/* if split point equals branch commit, exit */
             System.out.println("Given branch is an ancestor of the current branch.");
             System.exit(0);
         }
-
-        /* if split point equals current commit, exit */
-        if (splitPointId.equals(currentCommit.getId())) {
+        if (splitPointId.equals(currentCommit.getId())) {/* if split point equals current commit, exit */
             checkoutBranch(branchName);
             System.out.println("Current branch fast-forwarded.");
             System.exit(0);
         }
-
-        /* files in split point */
-        for (String file : splitPointBlobs.keySet()) {
-            /* get file source */
-            File fileSource = new File(file);
-
+        for (String file : splitPointBlobs.keySet()) {/* files in split point */
+            File fileSource = new File(file);/* get file source */
             /* files do not be modified in current commit  */
             if (eq(file, currentCommitBlobs, splitPointBlobs)) {
-                /* files delete in branch commit */
-                if (!branchCommitBlobs.containsKey(file)) {
+                if (!branchCommitBlobs.containsKey(file)) {/* files delete in branch commit */
                     s.stageForRemoval(file);
                     fileSource.delete();
                 }
-                /* files which modified in branch commit */
-                if (!eq(file, splitPointBlobs, branchCommitBlobs)) {
+                if (!eq(file, splitPointBlobs, branchCommitBlobs)) {/* files which modified in branch commit */
                     if (getContentsByBlobId(branchCommitBlobs.get(file)) != null) {
                         Utils.writeContents(fileSource, getContentsByBlobId(branchCommitBlobs.get(file)));
                     }
@@ -649,7 +640,6 @@ public class Repository {
                 }
             }
         }
-
         /* files not in split point but in current commit */
         for (String file : currentCommitBlobs.keySet()) {
             /* files in branch commit */
@@ -661,7 +651,6 @@ public class Repository {
                 }
             }
         }
-
         /* files neither in split point nor in current commit but in branch commit */
         for (String file : branchCommitBlobs.keySet()) {
             if (!splitPointBlobs.containsKey(file) && !currentCommitBlobs.containsKey(file)) {
@@ -669,13 +658,10 @@ public class Repository {
                 s.stageForAddition(file, branchCommitBlobs.get(file));
             }
         }
-
         /*write in staging area*/
         Utils.writeObject(STAGING, s);
-
         /* commit */
         commit("Merged " + branchName + " into " + currentBranch + ".", branchCommitId);
-
         /* if conflict */
         if (conflict) {
             System.out.println("Encountered a merge conflict.");
@@ -705,7 +691,9 @@ public class Repository {
     private static byte[] concat(byte[]... parts) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         for (byte[] p : parts) {
-            out.writeBytes(p);
+            if (p != null) {
+                out.writeBytes(p);
+            }
         }
         return out.toByteArray();
     }
