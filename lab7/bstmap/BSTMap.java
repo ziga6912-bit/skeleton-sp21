@@ -3,9 +3,9 @@ package bstmap;
 import java.util.Iterator;
 import java.util.Set;
 
-public class BSTMap<K extends Comparable, V> implements Map61B<K, V> {
+public class BSTMap<K extends Comparable<K>, V> implements Map61B<K, V> {
 
-    private static class BSTNode<K extends Comparable, V> {
+    private static class BSTNode<K extends Comparable<K>, V> {
         private K key;
         private V value;
         private BSTNode<K, V> left;

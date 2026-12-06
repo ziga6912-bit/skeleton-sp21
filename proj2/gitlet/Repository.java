@@ -592,7 +592,7 @@ public class Repository {
         }
         checkMergePreconditions(branchName);
         for (String file : splitPointBlobs.keySet()) { /* files in split point */
-            File fileSource = new File(file);/* get file source */
+            File fileSource = new File(file); /* get file source */
             /* files do not be modified in current commit  */
             if (eq(file, currentCommitBlobs, splitPointBlobs)) {
                 if (!branchCommitBlobs.containsKey(file)) { /* files delete in branch commit */
@@ -743,6 +743,12 @@ public class Repository {
             commits.add(currentCommitId);
             Commit currentCommit = getCommitById(currentCommitId);
             currentCommitId = currentCommit.getParent();
+        }
+        currentCommitId = getHeadCommit().getId();
+        while (currentCommitId != null) {
+            commits.add(currentCommitId);
+            Commit currentCommit = getCommitById(currentCommitId);
+            currentCommitId = currentCommit.getSecondParent();
         }
 
         /* get branchName commit id */
